@@ -323,6 +323,7 @@ class GatewayRuntime:
             access_token,
             material_paths,
             new_manager.registered_paths if new_manager is not None else set(),
+            self._cloud_stop,
         )
 
     def _fail_pending_reloads(self) -> None:
@@ -723,6 +724,8 @@ class GatewayRuntime:
         access_token: str,
         integration_version: str,
     ) -> None:
+        if self._cloud_stop.is_set():
+            return
         manager = self._child_manager
         if manager is None:
             if not self._cleanup_disabled_mapping:
@@ -747,6 +750,7 @@ class GatewayRuntime:
             access_token,
             material_paths,
             manager.registered_paths if manager is not None else set(),
+            self._cloud_stop,
         )
 
     def _next_discovery_message_id(self) -> int:

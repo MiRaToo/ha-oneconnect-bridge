@@ -4,7 +4,7 @@ import hashlib
 import json
 import logging
 import secrets
-from threading import Lock, RLock
+from threading import Event, Lock, RLock
 
 from ..core.cloud_runtime import (
     CloudM2MClient,
@@ -465,20 +465,31 @@ def prune_child_registrations(
     access_token: str,
     material_paths: list[tuple[str, str]],
     registered_paths: set[str],
+    stop_event: Event,
 ) -> tuple[str, ...]:
     """Retain failed deletions on disk so the next reload can retry them."""
     failed: list[str] = []
     for child_key, relative in material_paths:
         if relative in registered_paths:
             continue
+        if stop_event.is_set():
+            failed.append(child_key)
+            continue
         try:
             stored = store.read_json(relative)
             if stored is None:
                 continue
             material = material_from_storage(stored)
+            if stop_event.is_set():
+                failed.append(child_key)
+                continue
             _delete_cloud_registration(
                 client, access_token, material, "child_batch_delete_removed",
             )
+            # A replacement runtime may now own this registration's storage.
+            if stop_event.is_set():
+                failed.append(child_key)
+                continue
             store.remove_child_material(child_key, relative)
         except (ValueError, OSError, CloudRuntimeError) as error:
             failed.append(child_key)

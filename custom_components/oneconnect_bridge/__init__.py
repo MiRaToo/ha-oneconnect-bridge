@@ -218,6 +218,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     translation_key="mapping_reload_failed",
                     translation_placeholders={"error": str(error)},
                 ) from error
+            if data["runtimes"].get(entry.entry_id) is not runtime:
+                return
             sync_applied_plan()
             if failed_deletions:
                 create_notification(
